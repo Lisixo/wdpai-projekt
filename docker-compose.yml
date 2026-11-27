@@ -12,27 +12,43 @@ services:
     networks:
       - pg-network
 
-  # db:
-  #   build:
-  #     context: .
-  #     dockerfile: docker/db/Dockerfile
-  #   ports:
-  #     - "${POSTGRES_PORT:-5433}:5432"
-  #   environment:
-  #     POSTGRES_DB: ${POSTGRES_DB}
-  #     POSTGRES_USER: ${POSTGRES_USER}
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-  #   networks:
-  #     - pg-network
-  #   volumes:
-  #     - ./docker/db:/docker-entrypoint-initdb.d
+  db:
+    build:
+      context: .
+      dockerfile: docker/db/Dockerfile
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - pg-network
+    volumes:
+      - ./docker/db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docker -d db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   php:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
+    environment:
+      DB_NAME: ${POSTGRES_DB}
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_HOST: ${POSTGRES_CONTAINER_NAME:-db}
+      DB_PORT: ${POSTGRES_PORT:-5432}
+    ports:
+      - "9000:9000"
+      - "9003:9003"
     volumes:
       - .:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - pg-network
 
@@ -53,16 +69,16 @@ services:
   #   networks:
   #     - pg-network
 
-  # pgadmin-wdpai:
-  #   image: dpage/pgadmin4:latest
-  #   container_name: ${PGADMIN_CONTAINER_NAME:-pg-admin}
-  #   environment:
-  #     PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-  #     PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-  #   ports:
-  #     - "${PGADMIN_PORT:-5050}:80"
-  #   networks:
-  #     - pg-network
+  pgadmin-wdpai:
+    image: dpage/pgadmin4:latest
+    container_name: ${PGADMIN_CONTAINER_NAME:-pg-admin}
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    networks:
+      - pg-network
 
 networks:
   pg-network:
